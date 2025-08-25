@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auth System Tester</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* A simple fade-in animation for UI elements */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white font-sans flex items-center justify-center min-h-screen">
+
+    <div class="w-full max-w-2xl p-8 space-y-8 bg-gray-800 rounded-2xl shadow-lg">
+        
+        <header class="text-center">
+            <h1 class="text-4xl font-bold text-indigo-400">Auth System Dashboard</h1>
+            <p class="text-gray-400 mt-2">A frontend to test your secure Node.js backend.</p>
+        </header>
+
+        <!-- Status Display: Shows messages from the API -->
+        <div id="status-container" class="p-4 rounded-lg text-center font-mono text-sm">&nbsp;</div>
+
+        <!-- Authentication Forms (Visible when logged out) -->
+        <div id="auth-forms" class="space-y-6">
+            <!-- Registration Form -->
+            <div class="bg-gray-700 p-6 rounded-xl">
+                <h2 class="text-2xl font-semibold mb-4 text-center">Register New User</h2>
+                <form id="register-form" class="space-y-4">
+                    <input type="text" id="register-username" placeholder="Username" class="w-full p-3 bg-gray-800 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                    <input type="password" id="register-password" placeholder="Password" class="w-full p-3 bg-gray-800 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                    <button type="submit" class="w-full p-3 bg-indigo-600 hover:bg-indigo-700 rounded-lg font-bold transition-colors">Register</button>
+                </form>
+            </div>
+
+            <!-- Login Form -->
+            <div class="bg-gray-700 p-6 rounded-xl">
+                <h2 class="text-2xl font-semibold mb-4 text-center">Login</h2>
+                <form id="login-form" class="space-y-4">
+                    <input type="text" id="login-username" placeholder="Username" class="w-full p-3 bg-gray-800 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                    <input type="password" id="login-password" placeholder="Password" class="w-full p-3 bg-gray-800 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                    <button type="submit" class="w-full p-3 bg-green-600 hover:bg-green-700 rounded-lg font-bold transition-colors">Login</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Protected Content (Visible when logged in) -->
+        <div id="protected-content" class="hidden space-y-6">
+            <div class="bg-gray-700 p-6 rounded-xl text-center">
+                <h2 class="text-2xl font-semibold mb-4">Welcome! You are logged in.</h2>
+                <p class="text-gray-400 mb-4">You can now access protected endpoints.</p>
+                <button id="logout-button" class="w-full p-3 bg-red-600 hover:bg-red-700 rounded-lg font-bold transition-colors">Logout</button>
+            </div>
+
+            <!-- Actions for protected routes -->
+            <div class="bg-gray-700 p-6 rounded-xl space-y-4">
+                <h3 class="text-xl font-semibold text-center">Protected Actions</h3>
+                
+                <!-- Get Protected Data -->
+                <button id="get-protected-data" class="w-full p-3 bg-blue-600 hover:bg-blue-700 rounded-lg font-bold transition-colors">Get Protected Data</button>
+                
+                <!-- Discover Secret Key -->
+                <div class="space-y-2">
+                    <p class="text-center text-sm text-gray-400">To discover the secret, you need the correct credential.</p>
+                    <input type="text" id="discovery-credential" placeholder="Enter discovery credential here" value="please-reveal-the-secret" class="w-full p-3 bg-gray-800 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <button id="discover-secret" class="w-full p-3 bg-purple-600 hover:bg-purple-700 rounded-lg font-bold transition-colors">Discover Secret</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DOM Elements ---
+        const statusContainer = document.getElementById('status-container');
+        const authForms = document.getElementById('auth-forms');
+        const protectedContent = document.getElementById('protected-content');
+
+        // Forms
+        const registerForm = document.getElementById('register-form');
+        const loginForm = document.getElementById('login-form');
+
+        // Buttons
+        const logoutButton = document.getElementById('logout-button');
+        const getProtectedDataButton = document.getElementById('get-protected-data');
+        const discoverSecretButton = document.getElementById('discover-secret');
+        
+        // Base URL for the API. Change this if your backend is running elsewhere.
+        const API_BASE_URL = 'http://localhost:3000/api/auth';
+
+        // --- UI Update Functions ---
+
+        /**
+         * Updates the status container with a message.
+         * @param {string} message - The message to display.
+         * @param {boolean} isError - If true, formats the message as an error.
+         */
+        function updateStatus(message, isError = false) {
+            statusContainer.textContent = message;
+            statusContainer.classList.remove('bg-green-900', 'text-green-300', 'bg-red-900', 'text-red-300');
+            if (isError) {
+                statusContainer.classList.add('bg-red-900', 'text-red-300');
+            } else {
+                statusContainer.classList.add('bg-green-900', 'text-green-300');
+            }
+            statusContainer.classList.add('fade-in');
+        }
+        
+        /**
+         * Toggles the UI between logged-in and logged-out states.
+         * @param {boolean} isLoggedIn - The login status.
+         */
+        function toggleUI(isLoggedIn) {
+            if (isLoggedIn) {
+                authForms.classList.add('hidden');
+                protectedContent.classList.remove('hidden');
+                protectedContent.classList.add('fade-in');
+            } else {
+                authForms.classList.remove('hidden');
+                protectedContent.classList.add('hidden');
+                authForms.classList.add('fade-in');
+            }
+        }
+
+        // --- API Call Functions ---
+
+        /**
+         * A generic fetch wrapper to handle API requests.
+         * @param {string} endpoint - The API endpoint to call.
+         * @param {string} method - The HTTP method (GET, POST, etc.).
+         * @param {object} [body=null] - The request body for POST/PUT requests.
+         * @returns {Promise<object>} - The JSON response from the API.
+         */
+        async function apiRequest(endpoint, method, body = null) {
+            const options = {
+                method,
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                // The browser automatically handles sending cookies for the same domain,
+                // so we set 'credentials' to 'include'. This is crucial for httpOnly cookie auth.
+                credentials: 'include', 
+            };
+
+            if (body) {
+                options.body = JSON.stringify(body);
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}${endpoint}`, options);
+                const data = await response.json();
+
+                if (!response.ok) {
+                    // If response is not OK, throw an error with the message from the API
+                    throw new Error(data.message || `HTTP error! Status: ${response.status}`);
+                }
+                
+                return data;
+            } catch (error) {
+                console.error('API Request Error:', error);
+                // Re-throw the error so it can be caught by the calling function
+                throw error;
+            }
+        }
+
+        // --- Event Listeners ---
+
+        // Register Form Submission
+        registerForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('register-username').value;
+            const password = document.getElementById('register-password').value;
+            try {
+                const data = await apiRequest('/register', 'POST', { username, password });
+                updateStatus(data.message);
+                registerForm.reset();
+            } catch (error) {
+                updateStatus(error.message, true);
+            }
+        });
+
+        // Login Form Submission
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value;
+            const password = document.getElementById('login-password').value;
+            try {
+                const data = await apiRequest('/login', 'POST', { username, password });
+                updateStatus(data.message);
+                toggleUI(true); // Switch to logged-in view
+            } catch (error) {
+                updateStatus(error.message, true);
+            }
+        });
+
+        // Logout Button
+        logoutButton.addEventListener('click', async () => {
+            try {
+                const data = await apiRequest('/logout', 'POST');
+                updateStatus(data.message);
+                toggleUI(false); // Switch to logged-out view
+            } catch (error) {
+                updateStatus(error.message, true);
+            }
+        });
+
+        // Get Protected Data Button
+        getProtectedDataButton.addEventListener('click', async () => {
+            try {
+                const data = await apiRequest('/protected', 'GET');
+                // Display the protected data in the status box
+                const formattedMessage = `Success: ${data.message} | UserID: ${data.userInfo.id}`;
+                updateStatus(formattedMessage);
+            } catch (error) {
+                updateStatus(error.message, true);
+                // If the token is invalid, force logout UI
+                if (error.message.includes('token')) {
+                    toggleUI(false);
+                }
+            }
+        });
+
+        // Discover Secret Button
+        discoverSecretButton.addEventListener('click', async () => {
+            const discoveryCredential = document.getElementById('discovery-credential').value;
+            try {
+                const data = await apiRequest('/discover-secret', 'POST', { discoveryCredential });
+                const formattedMessage = `${data.message} Secret Key: "${data.secretKey}"`;
+                updateStatus(formattedMessage);
+            } catch (error) {
+                updateStatus(error.message, true);
+            }
+        });
+
+        // Initial check on page load - maybe the user already has a valid cookie?
+        // We can test this by trying to hit a protected endpoint silently.
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                // Try to get protected data. If it succeeds, the user is already logged in.
+                await apiRequest('/protected', 'GET');
+                toggleUI(true);
+                updateStatus("Welcome back! You are already logged in.");
+            } catch (error) {
+                // If it fails, it's okay. It just means the user is not logged in.
+                toggleUI(false);
+                console.log("Initial check: User is not logged in.");
+            }
+        });
+
+    </script>
+</body>
+</html>
